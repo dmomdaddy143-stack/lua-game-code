@@ -21,12 +21,13 @@ local FILES = {
 	"tab_bring.lua",
 	"tab_security.lua",
 	"tab_physics.lua",
+	"tab_teleports.lua",
 	"cleanup.lua",
 }
 
 local UT = {}
 UT.moduleSources = {}
-local TOOLKIT_VERSION = "v5.1"
+local TOOLKIT_VERSION = "v5.4"
 local CACHE_BUSTER = tostring(os.time()) .. "-" .. tostring(math.random(1, 1000000000))
 local loaderReady = false
 
@@ -48,6 +49,7 @@ local tabModules = {
 	{"tab_bring.lua", "Bring"},
 	{"tab_security.lua", "Security"},
 	{"tab_physics.lua", "Physics"},
+	{"tab_teleports.lua", "Teleports"},
 }
 
 local UserInputService = game:GetService("UserInputService")
@@ -55,17 +57,10 @@ local Players = game:GetService("Players")
 local bootRequested = false
 local safeModeRequested = false
 local pickerOpen = false
-local lastShiftQAt = 0
 local hotkeyConnection = UserInputService.InputBegan:Connect(function(input)
 	local shiftHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
 	if not pickerOpen and shiftHeld then
 		if input.KeyCode == Enum.KeyCode.Q then
-			local now = os.clock()
-			if now - lastShiftQAt < 0.45 then
-				if UT.shutdown then pcall(UT.shutdown) end
-				return
-			end
-			lastShiftQAt = now
 			if not loaderReady then
 				safeModeRequested = true
 				bootRequested = false
@@ -272,15 +267,23 @@ local function fetchSource(name)
 		return game:HttpGet(BASE_URL .. name .. "?v=" .. CACHE_BUSTER)
 	end)
 	if ok and type(source) == "string" and #source > 0 then
-		if name == "core.lua" then
-			source = source:gsub("if not instance or not instance:IsA then return end", "if not instance then return end")
-			source = source:gsub("UT%.addTooltip%(searchBox, \"Search by tab or feature keyword, like Move, ESP, or Map%.\"%)", "")
+		local response = source:match("^%s*(.-)%s*$")
+		if not response:lower():match("^404[%s:]") and response:lower() ~= "not found" then
+			return source
 		end
-		return source
+		source = "GitHub returned 404 for " .. name .. ". Upload the missing module to the repository."
+	elseif not ok then
+		source = tostring(source)
 	end
-	-- Fall back to local modules only when GitHub cannot be reached.
-	if isfile and readfile and pcall(isfile, name) and isfile(name) then
-		return readfile(name)
+	-- Fall back to local files when GitHub is unavailable or the module is missing remotely.
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local existsOk, exists = pcall(isfile, name)
+		if existsOk and exists then
+			local readOk, localSource = pcall(readfile, name)
+			if readOk and type(localSource) == "string" and #localSource > 0 then
+				return localSource
+			end
+		end
 	end
 	error(source or ("Unable to fetch " .. name))
 end

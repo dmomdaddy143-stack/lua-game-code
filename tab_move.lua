@@ -99,9 +99,48 @@ defaultJumpButton.TextSize = 10
 defaultJumpButton.Parent = mFrame
 Instance.new("UICorner", defaultJumpButton).CornerRadius = UDim.new(0, 4)
 
+local flySpeedLbl = Instance.new("TextLabel")
+flySpeedLbl.Size = UDim2.new(0, 220, 0, 16)
+flySpeedLbl.Position = UDim2.new(0, 360, 0, 42)
+flySpeedLbl.Text = "Fly Speed"
+flySpeedLbl.TextColor3 = Color3.fromRGB(180, 180, 180)
+flySpeedLbl.BackgroundTransparency = 1
+flySpeedLbl.Font = Enum.Font.Gotham
+flySpeedLbl.TextSize = 10
+flySpeedLbl.Parent = mFrame
+
+local flySpeedBox = Instance.new("TextBox")
+flySpeedBox.Size = UDim2.new(0, 220, 0, 22)
+flySpeedBox.Position = UDim2.new(0, 360, 0, 58)
+flySpeedBox.Text = "50"
+flySpeedBox.TextColor3 = Color3.new(1,1,1)
+flySpeedBox.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+flySpeedBox.Font = Enum.Font.Gotham
+flySpeedBox.TextSize = 11
+flySpeedBox.PlaceholderText = "Fly speed"
+flySpeedBox.Parent = mFrame
+Instance.new("UICorner", flySpeedBox).CornerRadius = UDim.new(0, 4)
+if type(UT.addTooltip) == "function" then
+	UT.addTooltip(flySpeedBox, "Separate movement speed used by Fly mode.")
+end
+
+local defaultFlySpeedButton = Instance.new("TextButton")
+defaultFlySpeedButton.Size = UDim2.new(0, 72, 0, 22)
+defaultFlySpeedButton.Position = UDim2.new(0, 586, 0, 58)
+defaultFlySpeedButton.Text = "Default"
+defaultFlySpeedButton.TextColor3 = Color3.new(1, 1, 1)
+defaultFlySpeedButton.BackgroundColor3 = Color3.fromRGB(45, 65, 55)
+defaultFlySpeedButton.Font = Enum.Font.GothamBold
+defaultFlySpeedButton.TextSize = 10
+defaultFlySpeedButton.Parent = mFrame
+Instance.new("UICorner", defaultFlySpeedButton).CornerRadius = UDim.new(0, 4)
+defaultFlySpeedButton.MouseButton1Click:Connect(function()
+	flySpeedBox.Text = "50"
+end)
+
 local movementStatus = Instance.new("TextLabel")
 movementStatus.Size = UDim2.new(1, -128, 0, 18)
-movementStatus.Position = UDim2.new(0, 0, 0, 44)
+movementStatus.Position = UDim2.new(0, 0, 0, 64)
 movementStatus.BackgroundTransparency = 1
 movementStatus.Text = "Character: waiting for spawn"
 movementStatus.TextColor3 = Color3.fromRGB(185, 190, 195)
@@ -165,6 +204,7 @@ defaultJumpButton.MouseButton1Click:Connect(resetJump)
 resetStatsButton.MouseButton1Click:Connect(function()
 	resetWalkSpeed()
 	resetJump()
+	flySpeedBox.Text = "50"
 end)
 
 local function onCharacterAdded(character)
@@ -265,7 +305,8 @@ makeToggle(mFrame, "Fly", 120, function(enabled)
 			if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + right end
 			if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
 			if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
-			local s = tonumber(speedBox.Text) or 50
+			local s = tonumber(flySpeedBox.Text)
+			s = s and math.clamp(s, 1, 500) or 50
 			if dir.Magnitude > 0.01 then dir = dir.Unit * s else dir = Vector3.zero end
 			flyBV.Velocity = dir
 			flyBG.CFrame = camera.CFrame

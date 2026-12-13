@@ -36,6 +36,7 @@ UT.shutdown = function()
 	if shutDown then return end
 	shutDown = true
 	if UT.hotkeyConnection then UT.hotkeyConnection:Disconnect() end
+	if UT.cleanupCore then pcall(UT.cleanupCore) end
 	if UT.cleanupBring then pcall(UT.cleanupBring) end
 	if UT.cleanupMap then pcall(UT.cleanupMap) end
 	if UT.cleanupTargetPlayerEsp then pcall(UT.cleanupTargetPlayerEsp) end
@@ -82,9 +83,13 @@ UT.shutdown = function()
 		end
 	end
 	for _, d in pairs(UT.entityDrawings or {}) do
-		pcall(function() d.Box:Remove() end)
-		pcall(function() d.Name:Remove() end)
-		pcall(function() d.Tracer:Remove() end)
+		for _, obj in pairs(d) do
+			pcall(function()
+				if obj and obj.Remove then
+					obj:Remove()
+				end
+			end)
+		end
 	end
 	UT.drawings = {}
 	UT.entityDrawings = {}

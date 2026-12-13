@@ -181,6 +181,13 @@ local function createPlayerEsp(plr)
 	box.Thickness = 1
 	box.Filled = false
 	box.Visible = false
+	local corners = {}
+	for i = 1, 8 do
+		local line = Drawing.new("Line")
+		line.Thickness = 1.5
+		line.Visible = false
+		corners[i] = line
+	end
 	local tracer = Drawing.new("Line")
 	tracer.Thickness = 1
 	tracer.Visible = false
@@ -189,7 +196,7 @@ local function createPlayerEsp(plr)
 	name.Center = true
 	name.Outline = true
 	name.Visible = false
-	UT.drawings[plr] = {Box = box, Tracer = tracer, Name = name}
+	UT.drawings[plr] = {Box = box, Corners = corners, Tracer = tracer, Name = name}
 end
 
 local function removePlayerEsp(plr)
@@ -223,6 +230,7 @@ local function updatePlayerEsp()
 		end
 		if espSettings.TeamCheck and plr.Team == player.Team then
 			objs.Box.Visible = false
+			for _, line in ipairs(objs.Corners or {}) do line.Visible = false end
 			objs.Tracer.Visible = false
 			objs.Name.Visible = false
 			continue
@@ -230,23 +238,49 @@ local function updatePlayerEsp()
 		local distToCam = (head.Position - camera.CFrame.Position).Magnitude
 		if distToCam > maxRange then
 			objs.Box.Visible = false
+			for _, line in ipairs(objs.Corners or {}) do line.Visible = false end
 			objs.Tracer.Visible = false
 			objs.Name.Visible = false
 			continue
 		end
 		local headPos, headVis = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
 		local footPos, footVis = camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
-		if (headVis or footVis) and camera.ViewportSize.X > 0 then
+		local onScreen = headPos.Z > 0 and footPos.Z > 0
+			and (headVis or footVis)
+			and headPos.X >= -100 and headPos.X <= camera.ViewportSize.X + 100
+			and headPos.Y >= -100 and headPos.Y <= camera.ViewportSize.Y + 100
+		if onScreen and camera.ViewportSize.X > 0 then
 			local height = math.abs(headPos.Y - footPos.Y)
 			local width = height / 2.2
-			local color = (plr.Team == player.Team) and Color3.fromRGB(0, 255, 100) or Color3.fromRGB(255, 50, 50)
+			local color = UT.playerMarkColors and UT.playerMarkColors[plr]
+				or ((plr.Team == player.Team) and Color3.fromRGB(0, 255, 100) or Color3.fromRGB(255, 50, 50))
 			if espSettings.Box then
-				objs.Box.Size = Vector2.new(width, height)
-				objs.Box.Position = Vector2.new(headPos.X - width/2, headPos.Y)
-				objs.Box.Color = color
-				objs.Box.Visible = true
+				objs.Box.Visible = false
+				local left = headPos.X - width / 2
+				local top = headPos.Y
+				local right = headPos.X + width / 2
+				local bottom = footPos.Y
+				local cornerLength = math.clamp(width * 0.28, 8, 24)
+				local corners = objs.Corners
+				local positions = {
+					{Vector2.new(left, top), Vector2.new(left + cornerLength, top)},
+					{Vector2.new(left, top), Vector2.new(left, top + cornerLength)},
+					{Vector2.new(right, top), Vector2.new(right - cornerLength, top)},
+					{Vector2.new(right, top), Vector2.new(right, top + cornerLength)},
+					{Vector2.new(left, bottom), Vector2.new(left + cornerLength, bottom)},
+					{Vector2.new(left, bottom), Vector2.new(left, bottom - cornerLength)},
+					{Vector2.new(right, bottom), Vector2.new(right - cornerLength, bottom)},
+					{Vector2.new(right, bottom), Vector2.new(right, bottom - cornerLength)},
+				}
+				for i, line in ipairs(corners) do
+					line.From = positions[i][1]
+					line.To = positions[i][2]
+					line.Color = color
+					line.Visible = true
+				end
 			else
 				objs.Box.Visible = false
+				for _, line in ipairs(objs.Corners or {}) do line.Visible = false end
 			end
 			if espSettings.Tracer then
 				objs.Tracer.From = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y)
@@ -258,7 +292,7 @@ local function updatePlayerEsp()
 			end
 			if espSettings.Name then
 				objs.Name.Position = Vector2.new(headPos.X, headPos.Y - 15)
-				local text = plr.Name
+				local text = plr.DisplayName ~= "" and plr.DisplayName or plr.Name
 				if espSettings.NameDistance then
 					local dist = math.floor((head.Position - camera.CFrame.Position).Magnitude)
 					text = text .. " [" .. dist .. "m]"
@@ -272,6 +306,7 @@ local function updatePlayerEsp()
 			end
 		else
 			objs.Box.Visible = false
+			for _, line in ipairs(objs.Corners or {}) do line.Visible = false end
 			objs.Tracer.Visible = false
 			objs.Name.Visible = false
 		end

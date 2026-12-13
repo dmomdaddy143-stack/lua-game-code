@@ -139,6 +139,7 @@ local eButtons = {}
 local foundEntities = {}
 local entityHitboxes = {}
 local entityEspEnabled = false
+local entityEspMaxRange = 500
 UT.entityDrawings = {}
 
 local function clearEntities()
@@ -146,9 +147,11 @@ local function clearEntities()
 	eButtons = {}
 	foundEntities = {}
 	for _, d in pairs(UT.entityDrawings) do
-		pcall(function() d.Box:Remove() end)
-		pcall(function() d.Name:Remove() end)
-		pcall(function() d.Tracer:Remove() end)
+		for _, obj in pairs(d) do
+			pcall(function()
+				if obj and obj.Remove then obj:Remove() end
+			end)
+		end
 	end
 	UT.entityDrawings = {}
 end
@@ -191,15 +194,15 @@ local function updateEntityEsp()
 			d.Box.Visible = false
 			d.Name.Visible = false
 			d.Tracer.Visible = false
+			if d.HealthBg then d.HealthBg.Visible = false end
+			if d.HealthFill then d.HealthFill.Visible = false end
 		end
 		return
 	end
 
 	for model, objs in pairs(UT.entityDrawings) do
 		if not model or not model.Parent then
-			pcall(function() objs.Box:Remove() end)
-			pcall(function() objs.Name:Remove() end)
-			pcall(function() objs.Tracer:Remove() end)
+			for _, obj in pairs(objs) do pcall(function() obj:Remove() end) end
 			UT.entityDrawings[model] = nil
 			continue
 		end
@@ -209,12 +212,17 @@ local function updateEntityEsp()
 			objs.Box.Visible = false
 			objs.Name.Visible = false
 			objs.Tracer.Visible = false
+			if objs.HealthBg then objs.HealthBg.Visible = false end
+			if objs.HealthFill then objs.HealthFill.Visible = false end
 			continue
 		end
 
 		local pos, vis = camera:WorldToViewportPoint(primary.Position)
-		if vis and camera.ViewportSize.X > 0 then
-			local dist = (primary.Position - camera.CFrame.Position).Magnitude
+		local dist = (primary.Position - camera.CFrame.Position).Magnitude
+		local onScreen = pos.Z > 0 and vis and camera.ViewportSize.X > 0
+			and pos.X >= -100 and pos.X <= camera.ViewportSize.X + 100
+			and pos.Y >= -100 and pos.Y <= camera.ViewportSize.Y + 100
+		if onScreen and dist <= entityEspMaxRange then
 			local size = math.clamp(4000 / dist, 20, 250)
 
 			objs.Box.Size = Vector2.new(size, size * 1.5)
@@ -222,16 +230,43 @@ local function updateEntityEsp()
 			objs.Box.Visible = true
 
 			objs.Name.Position = Vector2.new(pos.X, pos.Y - size * 0.75 - 15)
-			objs.Name.Text = model.Name
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			local healthText = ""
+			if humanoid and humanoid.MaxHealth > 0 then
+				healthText = " [" .. math.floor(humanoid.Health) .. "/" .. math.floor(humanoid.MaxHealth) .. "]"
+			end
+			objs.Name.Text = model.Name .. " [" .. math.floor(dist) .. "m]" .. healthText
 			objs.Name.Visible = true
 
 			objs.Tracer.From = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y)
 			objs.Tracer.To = Vector2.new(pos.X, pos.Y)
 			objs.Tracer.Visible = true
+
+			if humanoid and humanoid.MaxHealth > 0 then
+				local ratio = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
+				local barWidth = math.max(20, size)
+				objs.HealthBg.Size = Vector2.new(barWidth, 3)
+				objs.HealthBg.Position = Vector2.new(pos.X - barWidth / 2, pos.Y + size * 0.75 + 5)
+				objs.HealthBg.Color = Color3.fromRGB(35, 35, 35)
+				objs.HealthBg.Visible = true
+				objs.HealthFill.Size = Vector2.new(barWidth * ratio, 3)
+				objs.HealthFill.Position = objs.HealthBg.Position
+				objs.HealthFill.Color = Color3.fromRGB(
+					math.floor(255 * (1 - ratio)),
+					math.floor(255 * ratio),
+					40
+				)
+				objs.HealthFill.Visible = true
+			elseif objs.HealthBg then
+				objs.HealthBg.Visible = false
+				objs.HealthFill.Visible = false
+			end
 		else
 			objs.Box.Visible = false
 			objs.Name.Visible = false
 			objs.Tracer.Visible = false
+			if objs.HealthBg then objs.HealthBg.Visible = false end
+			if objs.HealthFill then objs.HealthFill.Visible = false end
 		end
 	end
 end
@@ -253,7 +288,21 @@ local function createEntityDrawing(model)
 	tracer.Thickness = 1
 	tracer.Visible = false
 	tracer.Color = Color3.fromRGB(255, 120, 0)
-	UT.entityDrawings[model] = {Box = box, Name = name, Tracer = tracer}
+	local healthBg = Drawing.new("Square")
+	healthBg.Thickness = 0
+	healthBg.Filled = true
+	healthBg.Visible = false
+	local healthFill = Drawing.new("Square")
+	healthFill.Thickness = 0
+	healthFill.Filled = true
+	healthFill.Visible = false
+	UT.entityDrawings[model] = {
+		Box = box,
+		Name = name,
+		Tracer = tracer,
+		HealthBg = healthBg,
+		HealthFill = healthFill,
+	}
 end
 
 local function makeEntityBtn(name, model)
@@ -581,6 +630,8 @@ eEspBtn.MouseButton1Click:Connect(function()
 			d.Box.Visible = false
 			d.Name.Visible = false
 			d.Tracer.Visible = false
+			if d.HealthBg then d.HealthBg.Visible = false end
+			if d.HealthFill then d.HealthFill.Visible = false end
 		end
 	end
 	notify("Entity ESP", entityEspEnabled and "Enabled" or "Disabled")

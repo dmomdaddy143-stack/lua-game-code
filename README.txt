@@ -1,4 +1,4 @@
-ULTIMATE TOOLKIT v5++ - SPLIT FILE SETUP
+ULTIMATE TOOLKIT v5.4 - SPLIT FILE SETUP
 ==========================================
 
 FILES
@@ -15,6 +15,7 @@ FILES
   tab_bring.lua     - Bring tab + target, item whitelist, and range controls
   tab_security.lua  - static audit of loaded source for external dependencies
   tab_physics.lua   - local latency monitor + adaptive toolkit scan throttling
+  tab_teleports.lua - saved checkpoints and detected sensors
   cleanup.lua       - render loops + X button teardown (ALWAYS loads last)
 
 SETUP (GitHub)
@@ -29,11 +30,20 @@ SETUP (GitHub)
       Potato mode enables reduced scan caps and yields for lower startup load.
         Press Shift+Q during startup to enable Safe Mode for incremental, capped scans.
 
+RUNTIME HOTKEYS
+  - Shift+X: open the tab picker while modules are starting
+  - Shift+Q: enable Safe Mode while modules are starting
+  - The configured Open Key (Right Shift by default): show or hide the toolkit window
+
 HOW IT WORKS
   - main.lua loads each file IN ORDER and hands it a shared table (UT).
   - To edit ONE tab, edit that ONE file, commit, re-run main.lua. Done.
   - Never rename core.lua / cleanup.lua or change the order in FILES.
   - GitHub raw has a CDN cache: changes can take 2-5 minutes to show up.
+  - If GitHub cannot be reached, main.lua can use a same-named local file in executors
+    that expose isfile/readfile.
+  - Interface settings are sanitized when loaded. Save reports whether settings persisted
+    to a file or only to the current executor session.
 
 MAKING A NEW TAB FILE
   Copy any tab_*.lua header block (the local UT = ... aliases at the top).

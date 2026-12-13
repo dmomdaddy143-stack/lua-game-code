@@ -4,7 +4,7 @@
 -- ============================================================
 local UT = ...
 -- ============================================
--- ULTIMATE TOOLKIT v5++
+-- ULTIMATE TOOLKIT v5.4
 -- Tabs: Remotes | Items | Players | Move | Entities | Visuals | Misc | Map
 -- Fixes: Entity ESP + Scanning, Spectate, 30 Noclip Methods
 -- Added: Minimap with walls, Click TP, Waypoints, Item Magnet
@@ -33,8 +33,45 @@ if type(readfile) == "function" and type(isfile) == "function" then
 	end)
 end
 if type(interfaceSettings) ~= "table" then interfaceSettings = {} end
-interfaceSettings.OpenKey = interfaceSettings.OpenKey or "RightShift"
-interfaceSettings.Accent = interfaceSettings.Accent or "Green"
+
+local function finiteNumber(value)
+	return type(value) == "number" and value == value and value > -1000000 and value < 1000000
+end
+
+local function validKeyName(name)
+	if type(name) ~= "string" then return nil end
+	local ok, keyCode = pcall(function() return Enum.KeyCode[name] end)
+	if ok and keyCode then return keyCode.Name end
+	return nil
+end
+
+interfaceSettings.OpenKey = validKeyName(interfaceSettings.OpenKey) or "RightShift"
+interfaceSettings.Accent = ({Green = true, Blue = true, Orange = true})[interfaceSettings.Accent]
+	and interfaceSettings.Accent or "Green"
+
+local savedSize = interfaceSettings.WindowSize
+if type(savedSize) == "table" and finiteNumber(savedSize[1]) and finiteNumber(savedSize[2]) then
+	interfaceSettings.WindowSize = {
+		math.clamp(math.floor(savedSize[1]), 560, 1200),
+		math.clamp(math.floor(savedSize[2]), 420, 900),
+	}
+else
+	interfaceSettings.WindowSize = nil
+end
+
+local savedPosition = interfaceSettings.WindowPosition
+if type(savedPosition) == "table"
+	and finiteNumber(savedPosition[1]) and finiteNumber(savedPosition[2])
+	and finiteNumber(savedPosition[3]) and finiteNumber(savedPosition[4]) then
+	interfaceSettings.WindowPosition = {
+		math.clamp(savedPosition[1], 0, 1),
+		math.clamp(savedPosition[2], -1200, 1200),
+		math.clamp(savedPosition[3], 0, 1),
+		math.clamp(savedPosition[4], -900, 900),
+	}
+else
+	interfaceSettings.WindowPosition = nil
+end
 
 -- Drawing API check (MUST be at top)
 local Drawing = Drawing or nil
@@ -190,13 +227,13 @@ resizeGrip.InputBegan:Connect(function(input)
 		resizeSize = frame.AbsoluteSize
 	end
 end)
-UserInputService.InputChanged:Connect(function(input)
+local resizeInputChangedConnection = UserInputService.InputChanged:Connect(function(input)
 	if resizeActive and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 		local delta = input.Position - resizeStart
 		frame.Size = UDim2.new(0, math.clamp(resizeSize.X + delta.X, 560, 1200), 0, math.clamp(resizeSize.Y + delta.Y, 420, 900))
 	end
 end)
-UserInputService.InputEnded:Connect(function(input)
+local resizeInputEndedConnection = UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		resizeActive = false
 	end
@@ -260,9 +297,10 @@ local tabColors = {
 	Bring = Color3.fromRGB(90, 170, 100),
 	Security = Color3.fromRGB(235, 165, 60),
 	Physics = Color3.fromRGB(70, 190, 190),
+	Teleports = Color3.fromRGB(100, 120, 255),
 }
 
-local tabList = {"Remotes", "Items", "Players", "Move", "Entities", "Visuals", "Misc", "Map", "Bring", "Security", "Physics"}
+local tabList = {"Remotes", "Items", "Players", "Move", "Entities", "Visuals", "Misc", "Map", "Bring", "Security", "Physics", "Teleports"}
 local tabBtns = {}
 local tabFrames = {}
 local currentTab = "Remotes"
@@ -283,6 +321,7 @@ local tabForModule = {
 	["tab_bring.lua"] = "Bring",
 	["tab_security.lua"] = "Security",
 	["tab_physics.lua"] = "Physics",
+	["tab_teleports.lua"] = "Teleports",
 }
 
 -- Low Lag Mode: scans yield across frames + capped results
@@ -351,8 +390,8 @@ local function switchTab(name)
 	for n, b in pairs(tabBtns) do b.BackgroundColor3 = (n == name) and accentColor or Color3.fromRGB(35,35,40) end
 end
 
-local tabWidth = 50
-local tabStride = 52
+local tabWidth = 46
+local tabStride = 48
 local featureKeywords = {
 	Remotes = "remote scanner network event",
 	Items = "item inventory save grab search",
@@ -363,6 +402,9 @@ local featureKeywords = {
 	Misc = "utility farm clicker magnet lag",
 	Map = "map minimap interactable waypoint scan",
 	Bring = "bring item range",
+	Security = "audit dependencies source external",
+	Physics = "latency ping fps throttle",
+	Teleports = "checkpoint sensor teleport waypoint",
 }
 local accentPresets = {
 	Green = Color3.fromRGB(0, 220, 130),
@@ -449,15 +491,23 @@ UT.saveInterfaceSettings = function()
 		frame.Position.X.Scale, frame.Position.X.Offset,
 		frame.Position.Y.Scale, frame.Position.Y.Offset,
 	}
-	pcall(function() settingsEnvironment.LuaToolkitInterfaceSettings = interfaceSettings end)
+	local savedToEnvironment = pcall(function()
+		settingsEnvironment.LuaToolkitInterfaceSettings = interfaceSettings
+	end)
+	local savedToFile = false
 	if type(writefile) == "function" then
-		pcall(function()
+		savedToFile = pcall(function()
 			writefile("LuaToolkitInterfaceSettings.json", HttpService:JSONEncode(interfaceSettings))
 		end)
 	end
-	saveButton.Text = "Saved"
+	saveButton.Text = savedToFile and "Saved" or (savedToEnvironment and "Session only" or "Save failed")
+	saveButton.TextColor3 = (savedToFile or savedToEnvironment)
+		and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 120, 110)
 	task.delay(1.2, function()
-		if saveButton.Parent then saveButton.Text = "Save" end
+		if saveButton.Parent then
+			saveButton.Text = "Save"
+			saveButton.TextColor3 = Color3.new(1, 1, 1)
+		end
 	end)
 end
 
@@ -469,7 +519,8 @@ keybindButton.MouseButton1Click:Connect(function()
 	waitingForOpenKey = true
 	keybindButton.Text = "Press key"
 end)
-UserInputService.InputBegan:Connect(function(input)
+keybindButton.Text = interfaceSettings.OpenKey
+local keybindConnection = UserInputService.InputBegan:Connect(function(input)
 	if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
 	if waitingForOpenKey then
 		if input.KeyCode ~= Enum.KeyCode.Unknown then
@@ -925,6 +976,13 @@ UT.safeTeleportTo = function(destination)
 	local yaw = math.rad(root.Orientation.Y)
 	character:PivotTo(CFrame.new(safePosition) * CFrame.Angles(0, yaw, 0))
 	return true
+end
+
+UT.cleanupCore = function()
+	if keybindConnection then keybindConnection:Disconnect() end
+	if resizeInputChangedConnection then resizeInputChangedConnection:Disconnect() end
+	if resizeInputEndedConnection then resizeInputEndedConnection:Disconnect() end
+	if UT.lagWatchdogConn then UT.lagWatchdogConn:Disconnect() end
 end
 -- ============================================
 -- SHARED ENTITY/ITEM HELPERS (used by Items, Entities, Map tabs)
